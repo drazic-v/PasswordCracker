@@ -14,17 +14,19 @@ execution modes so their performance can be measured and compared.
   interruptible progress.
 
 ## Status
-🚧 Early development.
+🚧 In development.
 - ✅ `CandidateGenerator` — maps a flat index to the i-th candidate over a
   charset (and back), the shared foundation every mode builds on.
-- ⬜ Hashing wrapper, core engine loop, and CLI — next up.
+- ✅ Hashing wrapper, core engine loop, and CLI.
+- ⬜ Work distributor, parallel engine solution
+- ⬜ Dictionary & mask
 
 ## Roadmap
 | Stage | Description |
 |-------|-------------|
 | 1. Candidate generation | Indexed charset enumeration (✅ done) |
-| 2. Hashing | MD5 / SHA-256 via `java.security.MessageDigest`, raw-byte compare |
-| 3. Sequential engine | Single-threaded crack loop + progress |
+| 2. Hashing | MD5 / SHA-256 via `java.security.MessageDigest`, raw-byte compare (✅ done) |
+| 3. Sequential engine | Single-threaded crack loop + progress (✅ done) |
 | 4. Dictionary & mask | Wordlist pre-pass; fix known characters |
 | 5. Parallel engine | Split the index space across CPU threads |
 | 6. CUDA engine | GPU acceleration (separate `.cu`, invoked from Java) |
@@ -46,4 +48,3 @@ crack loop are independent pieces. Candidates are addressed by a single integer
 index, so any mode (thread or GPU core) can be assigned a contiguous slice of
 the search space without coordination. This is what lets one engine serve all
 execution modes.
-- The Main class used for early development testing for now.
