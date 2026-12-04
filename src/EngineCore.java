@@ -1,0 +1,61 @@
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+
+public class EngineCore implements Runnable{
+    private final long startIndex;
+    private final long count;
+    private final AtomicBoolean stop;
+    private final AtomicLong attemptsCumulative;
+    private final AtomicLong crackedIndex;
+    private final Hasher hasher;
+    private final CandidateGenerator candidateGenerator;
+
+    /**
+     * Main computational part of the cracker. Scales to however many cores our hardware can support.
+     * Atomic variables for sharing information and computing the final results. Hasher is individual
+     * per core as it isn't thread safe while CandidateGenerator is immutable and thus safe to share.
+     * Sharing the cracked index is cheaper than sharing a string and deterministic (index->string map).
+     */
+    public EngineCore(long startIndex, long count, AtomicBoolean stop,
+                      AtomicLong attemptsCumulative, AtomicLong crackedIndex,
+                      String algorithm, String targetHex, CandidateGenerator candidateGenerator) {
+        this.startIndex = startIndex;
+        this.count = count;
+        this.stop = stop;
+        this.attemptsCumulative = attemptsCumulative;
+        this.crackedIndex=crackedIndex;
+        this.hasher=new Hasher(algorithm, targetHex);
+        this.candidateGenerator=candidateGenerator;
+    }
+
+    /**
+     * The main cracker loop. We start from our given start index and perform
+     * a given count number of checks. Number of attempts accumulated locally
+     * and updated to the shared counter once per 1 million checks to reduce
+     * cache contention on the shared variable.
+     */
+    @Override
+    public void run() {
+        long attemptsLocal = 0;
+        long currentIndex;
+        String currentCandidate = "";
+        for (long i = 0; i < count && !stop.get(); i++) {
+            currentIndex = startIndex + i;
+            attemptsLocal++;
+
+            currentCandidate = candidateGenerator.indexToCandidate(currentIndex);
+            if(hasher.matches(currentCandidate)){
+                stop.set(true);
+                crackedIndex.compareAndSet(-1, currentIndex);
+                break;
+            }
+
+            if(attemptsLocal % 1_000_000 == 0){
+                attemptsCumulative.addAndGet(attemptsLocal);
+                attemptsLocal=0;
+            }
+        }
+        //Flush at the end so every worker returns the exact sum
+        attemptsCumulative.addAndGet(attemptsLocal);
+    }
+}
