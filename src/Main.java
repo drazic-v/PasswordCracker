@@ -13,8 +13,8 @@ public class Main {
         System.out.println("Please enter the hash of the password you would like to crack:");
         String targetHash = sc.nextLine();
 
-        System.out.println("Please enter the method of your hash (MD5/SHA-256):");
-        String algorithm = sc.nextLine();
+        System.out.println("Please enter the method of your hash (MD5/SHA256):");
+        HashAlgorithm algorithm = HashAlgorithm.valueOf(sc.nextLine());
 
         System.out.println("Please enter the max length of the alphabets scope:");
         int maxLength=Integer.parseInt(sc.nextLine());

@@ -9,12 +9,12 @@ public class Engine {
     private final AtomicLong crackedIndex = new AtomicLong(-1);
     private long totalTime = 0;
     private final CandidateGenerator candidateGenerator;
-    private final String algorithm;
+    private final HashAlgorithm algorithm;
     private final String targetHex;
     private final int maxLength;
     private final AtomicBoolean finished = new AtomicBoolean(false);
 
-    public Engine(EngineMode mode, String charset, String algorithm, String targetHex, int maxCores, int maxLength) {
+    public Engine(EngineMode mode, String charset, HashAlgorithm algorithm, String targetHex, int maxCores, int maxLength) {
         this.mode = mode;
         this.candidateGenerator = new CandidateGenerator(charset);
         this.algorithm = algorithm;

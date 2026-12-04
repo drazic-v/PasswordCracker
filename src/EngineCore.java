@@ -18,13 +18,13 @@ public class EngineCore implements Runnable{
      */
     public EngineCore(long startIndex, long count, AtomicBoolean stop,
                       AtomicLong attemptsCumulative, AtomicLong crackedIndex,
-                      String algorithm, String targetHex, CandidateGenerator candidateGenerator) {
+                      HashAlgorithm algorithm, String targetHex, CandidateGenerator candidateGenerator) {
         this.startIndex = startIndex;
         this.count = count;
         this.stop = stop;
         this.attemptsCumulative = attemptsCumulative;
         this.crackedIndex=crackedIndex;
-        this.hasher=new Hasher(algorithm, targetHex);
+        this.hasher=new Hasher(algorithm.getAlgorithmName(), targetHex);
         this.candidateGenerator=candidateGenerator;
     }
 
