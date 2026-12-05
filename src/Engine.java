@@ -25,20 +25,68 @@ public class Engine {
         this.maxLength = maxLength;
     }
 
+    /**
+     * Starts the engine in the appropriate mode.
+     * Takes care of time calculation and setting up
+     * the finished variable state.
+     */
     public void start(){
+        totalTime=System.currentTimeMillis();
+        finished.set(false);
+
         switch (mode){
             case SEQUENTIAL -> startSequential();
+            case PARALLEL -> startParallel();
             default -> throw new UnsupportedOperationException("Unsupported ENGINE mode.");
+        }
+
+        totalTime = System.currentTimeMillis()-totalTime;
+        finished.set(true);
+    }
+
+    /**
+     * Parallel solution first must distribute the work to all
+     * available cores (determined on engine creation) - split
+     * with division into equal chunks and then split the remainder
+     * equally (among the first remainder workers -> count +1). Make
+     * all the workers, start them and wait for them to finish.
+     */
+    private void startParallel() {
+        int k = AVAILABLE_PROCESSORS;
+        long total = candidateGenerator.totalSpace(maxLength);
+        long baseChunk = total/k;
+        long remainder = total%k;
+        Thread[] cores = new Thread[k];
+        for (int i = 0; i < k; i++) {
+            long count = baseChunk + (i < remainder ? 1 : 0); // first `remainder` workers get one extra
+            cores[i] = new Thread(new EngineCore(
+                    i, count, k, stop, attemptsCumulative, crackedIndex,
+                    algorithm, targetHex, candidateGenerator));
+        }
+
+        for (int i = 0; i < k; i++) {
+            cores[i].start();
+        }
+
+        for (int i = 0; i < k; i++) {
+            try {
+                cores[i].join();
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
         }
     }
 
+    /**
+     * Sequential solution just creates a single EngineCore instance
+     * but doesn't start it on a thread - only as a normal method. On
+     * the thread it gets started on works like it isn't a runnable
+     * interface - no overhead (granted it must be started on a separate
+     * thread from the UI for the live updates to work).
+     */
     private void startSequential(){
-        EngineCore single = new EngineCore(0, candidateGenerator.totalSpace(maxLength),stop,attemptsCumulative,crackedIndex,algorithm,targetHex,candidateGenerator);
-        long timeMillis = System.currentTimeMillis();
+        EngineCore single = new EngineCore(0, candidateGenerator.totalSpace(maxLength), 1, stop,attemptsCumulative,crackedIndex,algorithm,targetHex,candidateGenerator);
         single.run();
-        timeMillis = System.currentTimeMillis()-timeMillis;
-        totalTime = timeMillis;
-        finished.set(true);
     }
 
 

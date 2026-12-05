@@ -4,6 +4,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public class EngineCore implements Runnable{
     private final long startIndex;
     private final long count;
+    private final long stride;
     private final AtomicBoolean stop;
     private final AtomicLong attemptsCumulative;
     private final AtomicLong crackedIndex;
@@ -16,11 +17,12 @@ public class EngineCore implements Runnable{
      * per core as it isn't thread safe while CandidateGenerator is immutable and thus safe to share.
      * Sharing the cracked index is cheaper than sharing a string and deterministic (index->string map).
      */
-    public EngineCore(long startIndex, long count, AtomicBoolean stop,
+    public EngineCore(long startIndex, long count, long stride, AtomicBoolean stop,
                       AtomicLong attemptsCumulative, AtomicLong crackedIndex,
                       HashAlgorithm algorithm, String targetHex, CandidateGenerator candidateGenerator) {
         this.startIndex = startIndex;
         this.count = count;
+        this.stride=stride;
         this.stop = stop;
         this.attemptsCumulative = attemptsCumulative;
         this.crackedIndex=crackedIndex;
@@ -40,7 +42,7 @@ public class EngineCore implements Runnable{
         long currentIndex;
         String currentCandidate = "";
         for (long i = 0; i < count && !stop.get(); i++) {
-            currentIndex = startIndex + i;
+            currentIndex = startIndex + i*stride;
             attemptsLocal++;
 
             currentCandidate = candidateGenerator.indexToCandidate(currentIndex);

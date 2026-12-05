@@ -6,7 +6,6 @@ public class Main {
     public static void main(String[] args) {
         String azSmall= "abcdefghijklmnopqrstuvwxyz";
         CandidateGenerator cg = new CandidateGenerator(azSmall);
-        EngineMode mode = EngineMode.SEQUENTIAL;
         Scanner sc = new Scanner(System.in);
 
         System.out.println("For this version of the cracker the alphabet is only a-z, and it runs in sequential mode only!");
@@ -14,13 +13,22 @@ public class Main {
         String targetHash = sc.nextLine();
 
         System.out.println("Please enter the method of your hash (MD5/SHA256):");
-        HashAlgorithm algorithm = HashAlgorithm.valueOf(sc.nextLine());
+        HashAlgorithm algorithm = HashAlgorithm.valueOf(sc.nextLine().toUpperCase());
 
         System.out.println("Please enter the max length of the alphabets scope:");
         int maxLength=Integer.parseInt(sc.nextLine());
 
-        System.out.println("---------------------");
-        Engine engine = new Engine(mode,azSmall,algorithm,targetHash,1,maxLength);
+        System.out.println("Please enter the engine mode (SEQUENTIAL/PARALLEL):");
+        EngineMode mode = EngineMode.valueOf(sc.nextLine().toUpperCase());
+        int cores = 1;
+        if(mode == EngineMode.PARALLEL)
+        {
+            System.out.println("How many cores would you like to utilize?");
+            cores=Integer.parseInt(sc.nextLine());
+        }
+
+        System.out.println("------------------------------------------");
+        Engine engine = new Engine(mode,azSmall,algorithm,targetHash,cores,maxLength);
         Thread computation = new Thread(()->engine.start());
         computation.start();
 
@@ -39,7 +47,9 @@ public class Main {
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
         }
-        System.out.println("\nThe computation is done!");
+        System.out.println("\n------------------------------------------");
+
+        System.out.println("The computation is done!");
         if(engine.getCrackedIndex() == -1)
             System.out.println("Password couldn't be found within the given space!");
         else
