@@ -1,5 +1,6 @@
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class EngineCore implements Runnable{
     private final long startIndex;
@@ -7,25 +8,26 @@ public class EngineCore implements Runnable{
     private final long stride;
     private final AtomicBoolean stop;
     private final AtomicLong attemptsCumulative;
-    private final AtomicLong crackedIndex;
+    private final AtomicReference<String> crackedPassword;
     private final Hasher hasher;
-    private final CandidateGenerator candidateGenerator;
+    private final ICandidateGenerator candidateGenerator;
 
     /**
      * Main computational part of the cracker. Scales to however many cores our hardware can support.
      * Atomic variables for sharing information and computing the final results. Hasher is individual
      * per core as it isn't thread safe while CandidateGenerator is immutable and thus safe to share.
-     * Sharing the cracked index is cheaper than sharing a string and deterministic (index->string map).
+     * Updated to share an Atomic String reference as there are now two computational phases so index
+     * alone wouldn't tell us where - easier and more efficient to store a string.
      */
     public EngineCore(long startIndex, long count, long stride, AtomicBoolean stop,
-                      AtomicLong attemptsCumulative, AtomicLong crackedIndex,
-                      HashAlgorithm algorithm, String targetHex, CandidateGenerator candidateGenerator) {
+                      AtomicLong attemptsCumulative, AtomicReference<String> crackedPassword,
+                      HashAlgorithm algorithm, String targetHex, ICandidateGenerator candidateGenerator) {
         this.startIndex = startIndex;
         this.count = count;
         this.stride=stride;
         this.stop = stop;
         this.attemptsCumulative = attemptsCumulative;
-        this.crackedIndex=crackedIndex;
+        this.crackedPassword=crackedPassword;
         this.hasher=new Hasher(algorithm.getAlgorithmName(), targetHex);
         this.candidateGenerator=candidateGenerator;
     }
@@ -48,7 +50,7 @@ public class EngineCore implements Runnable{
             currentCandidate = candidateGenerator.indexToCandidate(currentIndex);
             if(hasher.matches(currentCandidate)){
                 stop.set(true);
-                crackedIndex.compareAndSet(-1, currentIndex);
+                crackedPassword.compareAndSet(null,currentCandidate);
                 break;
             }
 

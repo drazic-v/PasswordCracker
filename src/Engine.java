@@ -1,26 +1,29 @@
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class Engine {
-    private int AVAILABLE_PROCESSORS = Math.max(Runtime.getRuntime().availableProcessors()-1, 1);
+    private int availableProcessors = Math.max(Runtime.getRuntime().availableProcessors()-1, 1);
     private final EngineMode mode;
     private final AtomicBoolean stop = new AtomicBoolean(false);
     private final AtomicLong attemptsCumulative = new AtomicLong(0);
-    private final AtomicLong crackedIndex = new AtomicLong(-1);
+    private final AtomicReference<String> crackedPassword = new AtomicReference<>(null);
     private long totalTime = 0;
     private final CandidateGenerator candidateGenerator;
+    private final WordlistCandidateGenerator dictionary;
     private final HashAlgorithm algorithm;
     private final String targetHex;
     private final int maxLength;
     private final AtomicBoolean finished = new AtomicBoolean(false);
 
-    public Engine(EngineMode mode, String charset, HashAlgorithm algorithm, String targetHex, int maxCores, int maxLength) {
+    public Engine(EngineMode mode, String charset, HashAlgorithm algorithm, String targetHex, int maxCores, int maxLength, WordlistCandidateGenerator dictionary) {
         this.mode = mode;
         this.candidateGenerator = new CandidateGenerator(charset);
+        this.dictionary = dictionary;
         this.algorithm = algorithm;
         this.targetHex = targetHex;
-        if(maxCores<AVAILABLE_PROCESSORS) {
-            AVAILABLE_PROCESSORS = Math.max(maxCores,1);
+        if(maxCores< availableProcessors) {
+            availableProcessors = Math.max(maxCores,1);
         }
         this.maxLength = maxLength;
     }
@@ -52,16 +55,40 @@ public class Engine {
      * all the workers, start them and wait for them to finish.
      */
     private void startParallel() {
-        int k = AVAILABLE_PROCESSORS;
-        long total = candidateGenerator.totalSpace(maxLength);
+        int k = availableProcessors;
+        long total = dictionary.totalSpace(maxLength);
         long baseChunk = total/k;
         long remainder = total%k;
+        configureWorkers(true,k,baseChunk,remainder);
+        if(!stop.get()){
+            total = candidateGenerator.totalSpace(maxLength);
+            baseChunk = total/k;
+            remainder = total%k;
+            configureWorkers(false,k,baseChunk,remainder);
+        }
+    }
+
+    /**
+     * Helper method that starts up workers for both phases of computation
+     * depending on an inputted boolean variable. Since contiguous slicing
+     * doesn't really help with list of strings (negligible fixed gains)
+     * stride remains for both (simpler solution that still works well).
+     */
+    private void configureWorkers(boolean dictPhase, int k, long baseChunk, long remainder){
         Thread[] cores = new Thread[k];
         for (int i = 0; i < k; i++) {
             long count = baseChunk + (i < remainder ? 1 : 0); // first `remainder` workers get one extra
-            cores[i] = new Thread(new EngineCore(
-                    i, count, k, stop, attemptsCumulative, crackedIndex,
-                    algorithm, targetHex, candidateGenerator));
+            if(dictPhase){
+                cores[i] = new Thread(new EngineCore(
+                        i, count, k, stop, attemptsCumulative, crackedPassword,
+                        algorithm, targetHex, dictionary));
+
+            }
+            else{
+                cores[i] = new Thread(new EngineCore(
+                        i, count, k, stop, attemptsCumulative, crackedPassword,
+                        algorithm, targetHex, candidateGenerator));
+            }
         }
 
         for (int i = 0; i < k; i++) {
@@ -85,16 +112,20 @@ public class Engine {
      * thread from the UI for the live updates to work).
      */
     private void startSequential(){
-        EngineCore single = new EngineCore(0, candidateGenerator.totalSpace(maxLength), 1, stop,attemptsCumulative,crackedIndex,algorithm,targetHex,candidateGenerator);
+        EngineCore single = new EngineCore(0, dictionary.totalSpace(maxLength), 1, stop,attemptsCumulative,crackedPassword,algorithm,targetHex,dictionary);
         single.run();
+        if(!stop.get()){
+            single=new EngineCore(0,candidateGenerator.totalSpace(maxLength),1,stop,attemptsCumulative,crackedPassword,algorithm,targetHex,candidateGenerator);
+            single.run();
+        }
     }
 
 
     public boolean isDone(){
         return finished.get();
     }
-    public long getCrackedIndex(){
-        return crackedIndex.get();
+    public String getCrackedPassword(){
+        return crackedPassword.get();
     }
     public long getCurrentAttempts(){
         return attemptsCumulative.get();
