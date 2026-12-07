@@ -57,3 +57,4 @@ while the others waste away and don't provide any help. So interleaving (stridin
 helps us distribute the work properly to utilize all workers efficiently. The stride
 approach is worse for cache locality but here the candidates are computed not looked
 up in a DS so the problem doesn't exist here - pure benefits.
+- Default dictionary txt file taken from: https://github.com/duyet/bruteforce-database.
