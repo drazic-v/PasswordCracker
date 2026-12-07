@@ -1,4 +1,4 @@
-public class CandidateGenerator{
+public class CandidateGenerator implements ICandidateGenerator{
     private final String charset;
     private final int n;
 
