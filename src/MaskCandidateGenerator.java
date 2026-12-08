@@ -9,12 +9,13 @@ public class MaskCandidateGenerator implements ICandidateGenerator {
 
     public MaskCandidateGenerator(String mask, String charset) {
         this.charset = charset;
+        mask = mask.trim();
         if (charset.indexOf(PLACEHOLDER) != -1) {
             throw new IllegalArgumentException(
                     "The mask must not contain the placeholder character: " + PLACEHOLDER
             );
         }
-        this.n = mask.trim().length();
+        this.n = mask.length();
         this.skeleton = new char[n];
         for (int i = 0; i < n; i++) {
             char curr = mask.charAt(i);

@@ -17,8 +17,19 @@ public class Main {
         System.out.println("Please enter the method of your hash (MD5/SHA256):");
         HashAlgorithm algorithm = HashAlgorithm.valueOf(sc.nextLine().toUpperCase());
 
-        System.out.println("Please enter the max length of the alphabets scope:");
-        int maxLength=Integer.parseInt(sc.nextLine());
+        String mask = null;
+        int maxLength = 0;
+        System.out.println("Would you like to give a mask? (y/n)");
+        if(sc.nextLine().equals("y")){
+            System.out.println("Then please input the mask ('*' is the placeholder char): ");
+            mask=sc.nextLine();
+        }
+        else{
+            System.out.println("Then please enter the max length of the alphabets scope:");
+            maxLength=Integer.parseInt(sc.nextLine());
+        }
+
+
 
         System.out.println("Please enter the engine mode (SEQUENTIAL/PARALLEL):");
         EngineMode mode = EngineMode.valueOf(sc.nextLine().toUpperCase());
@@ -30,11 +41,19 @@ public class Main {
         }
 
         System.out.println("------------------------------------------");
-        Engine engine = new Engine(mode,azSmall,algorithm,targetHash,cores,maxLength, new WordlistCandidateGenerator());
-        Thread computation = new Thread(()->engine.start());
+        Engine engine = null;
+
+        if(mask!=null){
+            engine = new Engine(mode,azSmall,algorithm,targetHash,cores,mask);
+        }
+        else{
+            engine = new Engine(mode,azSmall,algorithm,targetHash,cores,maxLength, new WordlistCandidateGenerator());
+        }
+        Engine finalEngine = engine;
+        Thread computation = new Thread(()-> finalEngine.start());
         computation.start();
 
-        while(!engine.isDone()){
+        while(!finalEngine.isDone()){
             try {
                 Thread.sleep(200);
             } catch (InterruptedException e) {
@@ -52,10 +71,10 @@ public class Main {
         System.out.println("\n------------------------------------------");
 
         System.out.println("The computation is done!");
-        if(engine.getCrackedPassword() == null)
+        if(finalEngine.getCrackedPassword() == null)
             System.out.println("Password couldn't be found within the given space!");
         else
-            System.out.println("Cracked password is: " + engine.getCrackedPassword());
-        System.out.println("Total computation time in ms: " + engine.getTotalTime());
+            System.out.println("Cracked password is: " + finalEngine.getCrackedPassword());
+        System.out.println("Total computation time in ms: " + finalEngine.getTotalTime());
     }
 }

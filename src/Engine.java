@@ -11,6 +11,7 @@ public class Engine {
     private long totalTime = 0;
     private final CandidateGenerator candidateGenerator;
     private final WordlistCandidateGenerator dictionary;
+    private final MaskCandidateGenerator maskGenerator;
     private final HashAlgorithm algorithm;
     private final String targetHex;
     private final int maxLength;
@@ -26,6 +27,20 @@ public class Engine {
             availableProcessors = Math.max(maxCores,1);
         }
         this.maxLength = maxLength;
+        this.maskGenerator=null;
+    }
+
+    public Engine(EngineMode mode, String charset, HashAlgorithm algorithm, String targetHex, int maxCores, String mask) {
+        this.mode = mode;
+        this.candidateGenerator = new CandidateGenerator(charset);
+        this.algorithm = algorithm;
+        this.targetHex = targetHex;
+        if(maxCores< availableProcessors) {
+            availableProcessors = Math.max(maxCores,1);
+        }
+        this.dictionary=null;
+        this.maskGenerator = new MaskCandidateGenerator(mask,charset);
+        this.maxLength = mask.length();
     }
 
     /**
@@ -56,14 +71,22 @@ public class Engine {
      */
     private void startParallel() {
         int k = availableProcessors;
-        long total = dictionary.totalSpace(maxLength);
+        long total = dictionary!=null ? dictionary.totalSpace(maxLength) : 0;
         long baseChunk = total/k;
         long remainder = total%k;
-        configureWorkers(true,k,baseChunk,remainder);
-        if(!stop.get()){
-            total = candidateGenerator.totalSpace(maxLength);
-            baseChunk = total/k;
-            remainder = total%k;
+        if(maskGenerator==null) {
+            configureWorkers(true, k, baseChunk, remainder);
+            if (!stop.get()) {
+                total = candidateGenerator.totalSpace(maxLength);
+                baseChunk = total / k;
+                remainder = total % k;
+                configureWorkers(false, k, baseChunk, remainder);
+            }
+        }
+        else{
+            total=maskGenerator.totalSpace(maxLength);
+            baseChunk=total/k;
+            remainder=total%k;
             configureWorkers(false,k,baseChunk,remainder);
         }
     }
@@ -78,16 +101,23 @@ public class Engine {
         Thread[] cores = new Thread[k];
         for (int i = 0; i < k; i++) {
             long count = baseChunk + (i < remainder ? 1 : 0); // first `remainder` workers get one extra
-            if(dictPhase){
-                cores[i] = new Thread(new EngineCore(
-                        i, count, k, stop, attemptsCumulative, crackedPassword,
-                        algorithm, targetHex, dictionary));
+            if(maskGenerator==null){
+                if(dictPhase){
+                    cores[i] = new Thread(new EngineCore(
+                            i, count, k, stop, attemptsCumulative, crackedPassword,
+                            algorithm, targetHex, dictionary));
 
+                }
+                else{
+                    cores[i] = new Thread(new EngineCore(
+                            i, count, k, stop, attemptsCumulative, crackedPassword,
+                            algorithm, targetHex, candidateGenerator));
+                }
             }
             else{
                 cores[i] = new Thread(new EngineCore(
                         i, count, k, stop, attemptsCumulative, crackedPassword,
-                        algorithm, targetHex, candidateGenerator));
+                        algorithm, targetHex, maskGenerator));
             }
         }
 
@@ -112,10 +142,16 @@ public class Engine {
      * thread from the UI for the live updates to work).
      */
     private void startSequential(){
-        EngineCore single = new EngineCore(0, dictionary.totalSpace(maxLength), 1, stop,attemptsCumulative,crackedPassword,algorithm,targetHex,dictionary);
-        single.run();
-        if(!stop.get()){
-            single=new EngineCore(0,candidateGenerator.totalSpace(maxLength),1,stop,attemptsCumulative,crackedPassword,algorithm,targetHex,candidateGenerator);
+        if(maskGenerator==null) {
+            EngineCore single = new EngineCore(0, dictionary.totalSpace(maxLength), 1, stop, attemptsCumulative, crackedPassword, algorithm, targetHex, dictionary);
+            single.run();
+            if (!stop.get()) {
+                single = new EngineCore(0, candidateGenerator.totalSpace(maxLength), 1, stop, attemptsCumulative, crackedPassword, algorithm, targetHex, candidateGenerator);
+                single.run();
+            }
+        }
+        else{
+            EngineCore single = new EngineCore(0, maskGenerator.totalSpace(maxLength), 1, stop, attemptsCumulative, crackedPassword, algorithm, targetHex, maskGenerator);
             single.run();
         }
     }
