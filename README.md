@@ -19,7 +19,9 @@ execution modes so their performance can be measured and compared.
   charset (and back), the shared foundation every mode builds on.
 - ✅ Hashing wrapper, core engine loop, and CLI.
 - ✅ Work distributor, parallel engine solution
-- ⬜ Dictionary & mask
+- ✅ Dictionary & mask
+- ⬜ Graphical UI
+- ⬜ CUDA support (GPU acceleration)
 
 ## Roadmap
 | Stage | Description |
@@ -27,7 +29,7 @@ execution modes so their performance can be measured and compared.
 | 1. Candidate generation | Indexed charset enumeration (✅ done) |
 | 2. Hashing | MD5 / SHA-256 via `java.security.MessageDigest`, raw-byte compare (✅ done) |
 | 3. Sequential engine | Single-threaded crack loop + progress (✅ done) |
-| 4. Dictionary & mask | Wordlist pre-pass; fix known characters |
+| 4. Dictionary & mask | Wordlist pre-pass; fix known characters (✅ done)|
 | 5. Parallel engine | Split the index space across CPU threads (✅ done)|
 | 6. CUDA engine | GPU acceleration (separate `.cu`, invoked from Java) |
 | 7. GUI | Hash + options in, progress bar, result + timing out |
@@ -58,3 +60,6 @@ helps us distribute the work properly to utilize all workers efficiently. The st
 approach is worse for cache locality but here the candidates are computed not looked
 up in a DS so the problem doesn't exist here - pure benefits.
 - Default dictionary txt file taken from: https://github.com/duyet/bruteforce-database.
+- Masking has precedence over Dictionary as it heavily reduces the required space 
+over which the brute forcing is applied - much more efficient than checking the dictionary
+first. This applies to both sequential and parallel modes.
