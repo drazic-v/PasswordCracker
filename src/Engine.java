@@ -169,4 +169,5 @@ public class Engine {
     public long getTotalTime() {
         return totalTime;
     }
+    public void cancelCompute(){stop.set(true);}
 }

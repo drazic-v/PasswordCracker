@@ -1,5 +1,10 @@
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Scanner;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class Main {
     //'hello' md5 hash: 5d41402abc4b2a76b9719d911017c592
@@ -15,6 +20,10 @@ public class Main {
         String mask = null;
         int maxLength = 0;
         int cores = 1;
+        boolean dictionaryUtilize=true;
+        boolean defaultDict=true;
+        Path dictPath=null;
+
         while(true){
             System.out.println("Please enter the alphabets you would like to include (AZSMALL, AZLARGE, NUMBERS, SPECIAL) separated by a space:");
             String[] tokens = sc.nextLine().toUpperCase(Locale.ROOT).split(" ");
@@ -73,10 +82,44 @@ public class Main {
             }
             else if (answer.equalsIgnoreCase("n"))
             {
+                while(true){
+                    System.out.println("Would you like to utilize the dictionary (y/n)");
+                    answer=sc.nextLine().trim();
+                    if(answer.equalsIgnoreCase("y")){
+                        while(true){
+                            System.out.println("Would you like to use the given dictionary (y/n)");
+                            answer=sc.nextLine().trim();
+                            if(answer.equalsIgnoreCase("y")){
+                                defaultDict=true;
+                            }
+                            else if(answer.equalsIgnoreCase("n")){
+                                defaultDict=false;
+                                while(true){
+                                    System.out.println("Enter the custom path you would like to use: ");
+                                    dictPath= InputValidator.ConfirmValidPath(sc.nextLine().trim());
+                                    break;
+                                }
+                            }
+                            else{
+                                System.out.println("Please enter y or n.");
+                            }
+                            break;
+                        }
+                    }
+                    else if(answer.equalsIgnoreCase("n")){
+                        dictionaryUtilize=false;
+                    }
+                    else{
+                        System.out.println("Please enter y or n.");
+                    }
+                    break;
+                }
+
                 while(true) {
                     System.out.println("Then please enter the max length of the alphabets scope:");
                     try {
                         maxLength=InputValidator.ConfirmValidMaxLength(sc.nextLine());
+                        InputValidator.ConfirmNoOverflow(maxLength,alphabet);
                         break;
                     }
                     catch (ValidationException e){
@@ -119,21 +162,55 @@ public class Main {
         }
 
         System.out.println("------------------------------------------");
+        System.out.println("If you would like to cancel please input 'c':");
+
         Engine engine = null;
 
         if(mask!=null){
             engine = new Engine(mode,alphabet,algorithm,targetHash,cores,mask);
         }
         else{
-            engine = new Engine(mode,alphabet,algorithm,targetHash,cores,maxLength, new WordlistCandidateGenerator());
+            WordlistCandidateGenerator dict = new WordlistCandidateGenerator(false);
+            try {
+                if (!dictionaryUtilize)
+                    dict = new WordlistCandidateGenerator(false);   // empty = no dict
+                else if (defaultDict)
+                    dict = new WordlistCandidateGenerator(true);    // base bundled 2M
+                else
+                    dict = new WordlistCandidateGenerator(dictPath); // custom one
+            }
+            catch (ValidationException e){
+                System.out.println("Error occurred while loading the dictionary, loading the engine without a dictionary. Error msg: " + e.getMessage());
+            }
+
+            engine = new Engine(mode, alphabet, algorithm, targetHash, cores, maxLength, dict);
         }
         Engine finalEngine = engine;
+        AtomicBoolean cancelledByUser = new AtomicBoolean(false);
         Thread computation = new Thread(()-> finalEngine.start());
+        Thread cancellation = new Thread(()->{
+            BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
+            String cancel = null;
+            while(true){
+               try {
+                   cancel = reader.readLine();
+                   if(cancel.equals("c")){
+                       finalEngine.cancelCompute();
+                       cancelledByUser.set(true);
+                       return;
+                   }
+               } catch (IOException e) {
+                   throw new RuntimeException(e);
+               }
+           }
+        });
         computation.start();
+        cancellation.setDaemon(true);
+        cancellation.start();
 
         while(!finalEngine.isDone()){
             try {
-                Thread.sleep(200);
+                Thread.sleep(500);
             } catch (InterruptedException e) {
                 throw new RuntimeException(e);
             }
@@ -147,6 +224,10 @@ public class Main {
             throw new RuntimeException(e);
         }
         System.out.println("\n------------------------------------------");
+
+        if(cancelledByUser.get()){
+            System.out.println("Computation was cancelled.");
+        }
 
         System.out.println("The computation is done!");
         if(finalEngine.getCrackedPassword() == null)

@@ -3,6 +3,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.List;
 
 public class WordlistCandidateGenerator implements ICandidateGenerator{
@@ -12,19 +13,24 @@ public class WordlistCandidateGenerator implements ICandidateGenerator{
         try {
             this.wordList = Files.readAllLines(filePath, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new ValidationException("File path: '" + filePath +"' could not be read as UTF-8 text");
         }
     }
 
-    public WordlistCandidateGenerator(){
-        try (InputStream input = getClass().getResourceAsStream("/dictionary.txt")){
-            if (input == null) {
-                throw new IOException("Default word list not found!");
-            }
-            this.wordList=new String(input.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+    public WordlistCandidateGenerator(boolean utilizeBase){
+       if(utilizeBase){
+           try (InputStream input = getClass().getResourceAsStream("/dictionary.txt")){
+               if (input == null) {
+                   throw new IOException("Default word list not found!");
+               }
+               this.wordList=new String(input.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
+           } catch (IOException e) {
+               throw new ValidationException(e.getMessage());
+           }
+       }
+       else {
+           wordList= Collections.emptyList();
+       }
     }
 
     @Override
