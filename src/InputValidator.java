@@ -76,7 +76,7 @@ public class InputValidator {
     }
 
 
-    public static void ConfirmValidMaxLength(String maxLength){
+    public static int ConfirmValidMaxLength(String maxLength){
         int value;
         try {
             value=Integer.parseInt(maxLength);
@@ -86,6 +86,24 @@ public class InputValidator {
 
         }
         if (value <= 0) throw new ValidationException("Max length must be a positive integer.");
+
+        return value;
+    }
+
+    public static EngineMode ConfirmValidMode(String mode){
+        EngineMode engineMode;
+
+        if(mode==null){
+            throw new ValidationException("Algorithm cannot be null.");
+        }
+
+        try {
+            engineMode = EngineMode.valueOf(mode.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new ValidationException("'" + mode + "' is not a valid hash algorithm.");
+
+        }
+        return engineMode;
     }
 
     public static int ConfirmValidCores(String cores){
