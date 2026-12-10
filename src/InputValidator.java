@@ -1,3 +1,6 @@
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.HashSet;
 import java.util.Locale;
 
@@ -94,13 +97,13 @@ public class InputValidator {
         EngineMode engineMode;
 
         if(mode==null){
-            throw new ValidationException("Algorithm cannot be null.");
+            throw new ValidationException("Engine mode cannot be null.");
         }
 
         try {
             engineMode = EngineMode.valueOf(mode.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new ValidationException("'" + mode + "' is not a valid hash algorithm.");
+            throw new ValidationException("'" + mode + "' is not a valid engine mode.");
 
         }
         return engineMode;
@@ -119,5 +122,42 @@ public class InputValidator {
             value=1;
         }
         return value;
+    }
+
+    public static Path ConfirmValidPath(String path){
+        if(path==null){
+            throw new ValidationException("Path cannot be null");
+        }
+
+        Path filePath = Paths.get(path);
+        if(!Files.isRegularFile(filePath)){
+            throw new ValidationException("'" + path + "' is not a valid file path.");
+        }
+
+        if(!Files.isReadable(filePath)){
+            throw new ValidationException("'" + path + "' is not a readable file path.");
+        }
+
+        if(!filePath.getFileName().toString().toLowerCase().endsWith(".txt")){
+            throw new ValidationException("'" + path + "' is not a txt file path.");
+        }
+
+        return filePath;
+    }
+
+    public static void ConfirmNoOverflow(int maxLength, String charset){
+        int n = charset.length();
+        long space = 0, blockSize = 1;
+        for (int k = 0; k < maxLength; k++) {
+            try {
+                blockSize = Math.multiplyExact(n, blockSize);
+                space = Math.addExact(blockSize, space);
+            }
+            catch (ArithmeticException e){
+                throw new ValidationException("Max length: '" + maxLength + "', and Charset: '" + charset +" overflow for long.");
+
+            }
+        }
+
     }
 }
