@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstdlib>      // atoi, sscanf
 #include <cuda_runtime.h>
+#include <cstring>
 
 #define CHECK(call) do {                                            \
     cudaError_t err = (call);                                       \
@@ -105,7 +106,7 @@ __global__ void crackKernel(const unsigned char* target, const char* charset, in
     unsigned long long localCount = 0;            // per-thread tally (your CPU pattern)
 
     for (unsigned long long idx = start; idx < totalSpace; idx += stride) {
-        if (*found) break;                        // stop early, then flush below
+        if (*(volatile int*)found) break;     // volatile read: re-fetch from memory every iteration
         int len = indexToCandidate(idx, charset, n, cand);
         md5((const unsigned char*)cand, len, digest);
         localCount++;
@@ -154,8 +155,19 @@ int main(int argc, char** argv) {
     CHECK(cudaMemset(devFound, 0, sizeof(int)));
     CHECK(cudaMemset(devAttempts, 0, sizeof(unsigned long long)));
 
-    crackKernel<<<1024, 256>>>(devTarget, devCharset, n, totalSpace,
-                               devFound, devFoundOut, devAttempts);
+    int threadsPerBlock = 256;
+
+    int dev;
+    cudaGetDevice(&dev);
+    cudaDeviceProp prop;
+    cudaGetDeviceProperties(&prop, dev);
+
+    int blocksPerSM = 0;
+    cudaOccupancyMaxActiveBlocksPerMultiprocessor(&blocksPerSM, crackKernel, threadsPerBlock, 0);
+    int blocks = prop.multiProcessorCount * blocksPerSM;   // fill the device — all blocks resident
+
+    crackKernel<<<blocks, threadsPerBlock>>>(devTarget, devCharset, n, totalSpace,
+                                             devFound, devFoundOut, devAttempts);
     CHECK(cudaGetLastError());
     CHECK(cudaDeviceSynchronize());
 
