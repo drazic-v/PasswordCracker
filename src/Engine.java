@@ -8,6 +8,7 @@ public class Engine {
     private final AtomicBoolean stop = new AtomicBoolean(false);
     private final AtomicLong attemptsCumulative = new AtomicLong(0);
     private final AtomicReference<String> crackedPassword = new AtomicReference<>(null);
+    private final AtomicReference<Throwable> foundThrowable = new AtomicReference<>(null);
     private long totalTime = 0;
     private final CandidateGenerator candidateGenerator;
     private final WordlistCandidateGenerator dictionary;
@@ -52,14 +53,25 @@ public class Engine {
         totalTime=System.currentTimeMillis();
         finished.set(false);
 
-        switch (mode){
-            case SEQUENTIAL -> startSequential();
-            case PARALLEL -> startParallel();
-            default -> throw new UnsupportedOperationException("Unsupported ENGINE mode.");
+        try {
+            switch (mode){
+                case SEQUENTIAL:
+                    startSequential();
+                    break;
+                case PARALLEL:
+                    startParallel();
+                    break;
+                default:
+                    throw new ValidationException("Unsupported ENGINE mode.");
+            }
         }
-
-        totalTime = System.currentTimeMillis()-totalTime;
-        finished.set(true);
+        catch (Throwable t){
+            foundThrowable.set(t);
+        }
+        finally {
+            totalTime = System.currentTimeMillis()-totalTime;
+            finished.set(true);
+        }
     }
 
     /**
@@ -169,5 +181,14 @@ public class Engine {
     public long getTotalTime() {
         return totalTime;
     }
+    public long getTotalSpace(){
+        long total = dictionary == null ? 0 : dictionary.totalSpace(maxLength);
+        if(maskGenerator!=null)
+            return total + maskGenerator.totalSpace(maxLength);
+        else
+            return total + candidateGenerator.totalSpace(maxLength);
+    }
+
+    public Throwable getFailure(){ return foundThrowable.get(); }
     public void cancelCompute(){stop.set(true);}
 }
