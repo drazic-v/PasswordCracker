@@ -1,4 +1,5 @@
 public enum EngineMode {
     SEQUENTIAL,
-    PARALLEL
+    PARALLEL,
+    CUDA
 }

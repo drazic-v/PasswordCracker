@@ -1,3 +1,7 @@
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -17,6 +21,7 @@ public class Engine {
     private final String targetHex;
     private final int maxLength;
     private final AtomicBoolean finished = new AtomicBoolean(false);
+    private final String charset;
 
     public Engine(EngineMode mode, String charset, HashAlgorithm algorithm, String targetHex, int maxCores, int maxLength, WordlistCandidateGenerator dictionary) {
         this.mode = mode;
@@ -29,6 +34,7 @@ public class Engine {
         }
         this.maxLength = maxLength;
         this.maskGenerator=null;
+        this.charset=charset;
     }
 
     public Engine(EngineMode mode, String charset, HashAlgorithm algorithm, String targetHex, int maxCores, String mask) {
@@ -42,6 +48,7 @@ public class Engine {
         this.dictionary=null;
         this.maskGenerator = new MaskCandidateGenerator(mask,charset);
         this.maxLength = mask.length();
+        this.charset=charset;
     }
 
     /**
@@ -61,6 +68,9 @@ public class Engine {
                 case PARALLEL:
                     startParallel();
                     break;
+                case CUDA:
+                    startCuda();
+                    break;
                 default:
                     throw new ValidationException("Unsupported ENGINE mode.");
             }
@@ -71,6 +81,52 @@ public class Engine {
         finally {
             totalTime = System.currentTimeMillis()-totalTime;
             finished.set(true);
+        }
+    }
+
+
+    private void startCuda() {
+        if (maskGenerator != null)
+            throw new RuntimeException("CUDA mode supports brute-force only (no mask).");
+
+        try {
+            // OS-aware binary name; path is relative to the working directory
+            String exe = System.getProperty("os.name").toLowerCase().contains("win")
+                    ? "cuda/crack.exe" : "cuda/crack";
+
+            ProcessBuilder pb = new ProcessBuilder(
+                    exe,
+                    algorithm.name(),              // "MD5" / "SHA256" — matches crack.exe's arg
+                    targetHex,
+                    charset,
+                    String.valueOf(maxLength));
+            pb.redirectErrorStream(true);
+            Process proc = pb.start();
+
+            String output;
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
+                output = reader.readLine();        // single result line
+            }
+            int exit = proc.waitFor();
+
+            if (output == null || exit != 0)
+                throw new RuntimeException("CUDA process failed (exit " + exit + "): " + output);
+
+            String[] parts = output.trim().split("\\s+");
+            switch (parts[0]) {
+                case "FOUND":
+                    crackedPassword.compareAndSet(null, parts[1]);
+                    attemptsCumulative.set(Long.parseLong(parts[2]));
+                    break;
+                case "NOTFOUND":
+                    attemptsCumulative.set(Long.parseLong(parts[1]));
+                    break;
+                default:                            // "ERROR ..." (e.g. SHA256 stub)
+                    throw new RuntimeException("CUDA error: " + output);
+            }
+        } catch (IOException | InterruptedException e) {
+            throw new RuntimeException("CUDA invocation failed: " + e.getMessage(), e);
         }
     }
 

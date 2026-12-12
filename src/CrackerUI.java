@@ -265,10 +265,7 @@ public class CrackerUI extends JFrame {
             try {
                 mode = InputValidator.ConfirmValidMode(selectedModeStr);
             } catch (ValidationException | IllegalArgumentException ex) {
-                if ("CUDA".equals(selectedModeStr)) {
-                    showError("CUDA engine mode is not implemented in the backend yet.");
-                    return;
-                }
+                showError("Error caught when validating Engine mode: " + ex.getMessage());
                 throw ex;
             }
 
