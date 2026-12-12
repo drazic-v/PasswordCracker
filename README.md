@@ -6,7 +6,9 @@ hashing candidates until one matches. A single cracking engine runs in several
 execution modes so their performance can be measured and compared on identical
 inputs.
 
-![GUI screenshot](docs/gui.png)
+<p align="center">
+  <img src="docs/gui.png" alt="GUI screenshot" width="420">
+</p>
 
 ## Features
 - Recovers a password from its hash (**MD5** or **SHA-256**).
