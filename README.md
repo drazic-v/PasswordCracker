@@ -31,7 +31,7 @@ inputs.
 - ✅ Dictionary & mask.
 - ✅ Parallel engine (strided work distribution).
 - ✅ Swing GUI and CLI front-ends.
-- ⬜ CUDA support (GPU acceleration) — in progress.
+- ✅ CUDA support — GPU brute force for MD5 and SHA-256.
 
 ## Roadmap
 | Stage | Description |
@@ -42,7 +42,7 @@ inputs.
 | 4. Dictionary & mask | Wordlist pre-pass; fix known characters (✅ done) |
 | 5. Parallel engine | Split the index space across CPU threads (✅ done) |
 | 6. GUI & CLI | Hash + options in, progress bar, result + timing out (✅ done) |
-| 7. CUDA engine | GPU acceleration (separate `.cu`, invoked from Java) (⬜ in progress) |
+| 7. CUDA engine | GPU acceleration (separate `.cu`, invoked from Java) (✅ done) |
 
 ## Usage
 
@@ -73,6 +73,11 @@ java -cp out Main --cli
 Cracking runs on a background thread; progress updates live and can be cancelled
 at any time — the **Cancel** button in the GUI, or typing `c` + Enter in the CLI.
 
+> **CUDA mode** runs brute force on an NVIDIA GPU (dictionary and mask run on the
+> CPU engine). It shells out to a compiled GPU binary; if that binary is missing
+> or no CUDA-capable GPU is present, the mode reports the failure cleanly instead
+> of crashing — the CPU modes are unaffected.
+
 ## Build
 Standard JDK, no external dependencies.
 - **IntelliJ:** open the project and run `Main`.
@@ -88,6 +93,21 @@ Standard JDK, no external dependencies.
 > clear of preview and recent-only APIs. If you need to target an older JDK,
 > compiling with `javac --release <N> ...` (where `<N>` is the target version)
 > should work.
+ 
+### CUDA (optional, GPU mode)
+The GPU code lives in `cuda/` as a standalone `.cu` source and is compiled
+separately — Java never compiles it, it only launches the resulting binary.
+Requires the NVIDIA CUDA toolkit (`nvcc`) and a CUDA-capable GPU.
+
+```
+nvcc -arch=native cuda/crack.cu -o cuda/crack      # Linux
+nvcc -arch=native cuda/crack.cu -o cuda/crack.exe  # Windows
+```
+
+`-arch=native` targets whatever GPU is present at compile time, so the same
+command builds a working binary on any machine (no JIT at launch). Only the
+`.cu` **source** is committed; the compiled binaries are gitignored
+(`cuda/*.exe`, `cuda/crack`) so each machine rebuilds its own.
 
 ## Technologies
 - **Java** — standard JDK only, **no external libraries**.
@@ -101,6 +121,12 @@ Standard JDK, no external dependencies.
   independent pieces. Candidates are addressed by a single integer index, so any
   worker — CPU thread or GPU core — can be handed a strided slice of the search
   space with no coordination. This is what lets one engine serve every mode.
+- **CUDA as a backend, not a rewrite.** Because work is addressed by a flat
+  index, the GPU mode is just another backend: Java hands the charset, hash, and
+  bounds to a compiled kernel over ProcessBuilder, and the kernel runs the same
+  index-to-candidate-to-hash-to-compare loop as a CPU worker, tens of thousands
+  at once. The GPU's grid-stride loop is the strided slicing; atomicCAS on the
+  found-flag is first-finder-wins; the CPU engine's atomics have exact GPU twins.
 - **Why stride, not contiguous slicing?** Candidates are *computed* from their
   index, not looked up. Contiguous blocks split the work evenly by count, but not
   by *kind*: the first worker would get all the short-password indices and finish
