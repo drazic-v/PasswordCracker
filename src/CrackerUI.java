@@ -286,7 +286,13 @@ public class CrackerUI extends JFrame {
                 int maxLength = InputValidator.ConfirmValidMaxLength(String.valueOf(maxLengthSpinner.getValue()));
                 InputValidator.ConfirmNoOverflow(maxLength, alphabet);
 
-                WordlistCandidateGenerator dict = new WordlistCandidateGenerator(false);
+                if(mode==EngineMode.CUDA){
+                    engine=new Engine(mode, alphabet, algorithm, targetHash, cores, maxLength);//skip building of the dictionary
+                    launchEngine(engine, statusLog.toString());
+                    return;
+                }
+
+                WordlistCandidateGenerator dict;
                 int dictChoice = dictModeCombo.getSelectedIndex();
                 try {
                     if (dictChoice == 1) {

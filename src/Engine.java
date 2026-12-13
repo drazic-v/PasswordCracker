@@ -51,6 +51,20 @@ public class Engine {
         this.charset=charset;
     }
 
+    public Engine(EngineMode mode, String charset, HashAlgorithm algorithm, String targetHex, int maxCores, int maxLength) {
+        this.mode = mode;
+        this.candidateGenerator = new CandidateGenerator(charset);
+        this.algorithm = algorithm;
+        this.targetHex = targetHex;
+        if(maxCores< availableProcessors) {
+            availableProcessors = Math.max(maxCores,1);
+        }
+        this.maxLength=maxLength;
+        this.dictionary=null;
+        this.maskGenerator = null;
+        this.charset=charset;
+    }
+
     /**
      * Starts the engine in the appropriate mode.
      * Takes care of time calculation and setting up
