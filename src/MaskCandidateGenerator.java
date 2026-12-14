@@ -28,12 +28,13 @@ public class MaskCandidateGenerator implements ICandidateGenerator {
             }
         }
         this.candidateGenerator = new CandidateGenerator(charset);
-        baseIndex=minIndexOf(lengthToGenerate);
+        baseIndex = (lengthToGenerate == 0) ? 0 : minIndexOf(lengthToGenerate);
     }
 
     @Override
     public String indexToCandidate(long i)
     {
+        if (lengthToGenerate == 0) return String.valueOf(skeleton);
         char[] copy = skeleton.clone();
         long index = baseIndex+i;
         String missingChars = candidateGenerator.indexToCandidate(index);
@@ -54,6 +55,7 @@ public class MaskCandidateGenerator implements ICandidateGenerator {
 
     @Override
     public long totalSpace(int maxLen) {
+        if (lengthToGenerate == 0) return 1;            // fully-fixed mask: one candidate
         return minIndexOf(lengthToGenerate + 1) - minIndexOf(lengthToGenerate);
     }
 
