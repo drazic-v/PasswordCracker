@@ -14,9 +14,9 @@ public class CliRunner {
     public static void run() {
         Scanner sc = new Scanner(System.in);
 
-        String alphabet = "";
+        String alphabet;
         HashAlgorithm algorithm;
-        String targetHash = "";
+        String targetHash;
         String mask = null;
         int maxLength = 0;
         int cores = 1;
@@ -56,76 +56,10 @@ public class CliRunner {
             }
         }
 
-        while (true) {
-            System.out.println("Would you like to give a mask? (y/n)");
-            String answer = sc.nextLine().trim();
-            if (answer.equalsIgnoreCase("y")) {
-                while (true) {
-                    System.out.println("Then please input the mask ('*' is the placeholder char): ");
-                    mask = sc.nextLine();
-                    try {
-                        InputValidator.ConfirmValidMask(mask, alphabet);
-                        break;
-                    } catch (ValidationException e) {
-                        System.out.println("Exception: " + e.getMessage());
-                    }
-                }
-                break;
-            } else if (answer.equalsIgnoreCase("n")) {
-                while (true) {
-                    System.out.println("Would you like to utilize the dictionary (y/n)");
-                    answer = sc.nextLine().trim();
-                    if (answer.equalsIgnoreCase("y")) {
-                        while (true) {
-                            System.out.println("Would you like to use the given dictionary (y/n)");
-                            answer = sc.nextLine().trim();
-                            if (answer.equalsIgnoreCase("y")) {
-                                defaultDict = true;
-                                break;
-                            } else if (answer.equalsIgnoreCase("n")) {
-                                defaultDict = false;
-                                while (true) {
-                                    System.out.println("Enter the custom path you would like to use: ");
-                                    try {
-                                        dictPath = InputValidator.ConfirmValidPath(sc.nextLine().trim());
-                                        break;
-                                    } catch (ValidationException e) {
-                                        System.out.println("Exception: " + e.getMessage());
-                                    }
-                                }
-                                break;
-                            } else {
-                                System.out.println("Please enter y or n.");
-                            }
-                        }
-                        break;
-                    } else if (answer.equalsIgnoreCase("n")) {
-                        dictionaryUtilize = false;
-                        break;
-                    } else {
-                        System.out.println("Please enter y or n.");
-                    }
-                }
-
-                while (true) {
-                    System.out.println("Then please enter the max length of the alphabets scope:");
-                    try {
-                        maxLength = InputValidator.ConfirmValidMaxLength(sc.nextLine());
-                        InputValidator.ConfirmNoOverflow(maxLength, alphabet);
-                        break;
-                    } catch (ValidationException e) {
-                        System.out.println("Exception: " + e.getMessage());
-                    }
-                }
-                break;
-            } else {
-                System.out.println("Please enter y or n.");
-            }
-        }
-
         EngineMode mode;
+        Engine engine;
         while (true) {
-            System.out.println("Please enter the engine mode (SEQUENTIAL/PARALLEL):");
+            System.out.println("Please enter the engine mode (SEQUENTIAL/PARALLEL/CUDA):");
             try {
                 mode = InputValidator.ConfirmValidMode(sc.nextLine());
                 break;
@@ -134,38 +68,125 @@ public class CliRunner {
             }
         }
 
-        if (mode == EngineMode.PARALLEL) {
+        if (mode == EngineMode.CUDA) {
+            System.out.println("(CUDA runs as one GPU batch — live progress and cancel are unavailable.)");
             while (true) {
-                System.out.println("How many cores would you like to utilize?");
+                System.out.println("Please enter the max length of the alphabets scope:");
                 try {
-                    cores = InputValidator.ConfirmValidCores(sc.nextLine());
+                    maxLength = InputValidator.ConfirmValidMaxLength(sc.nextLine());
+                    InputValidator.ConfirmNoOverflow(maxLength, alphabet);
                     break;
                 } catch (ValidationException e) {
                     System.out.println("Exception: " + e.getMessage());
                 }
             }
+            engine = new Engine(mode, alphabet, algorithm, targetHash, cores, maxLength);
+        }
+        else{
+            while (true) {
+                System.out.println("Would you like to give a mask? (y/n)");
+                String answer = sc.nextLine().trim();
+                if (answer.equalsIgnoreCase("y")) {
+                    while (true) {
+                        System.out.println("Then please input the mask ('*' is the placeholder char): ");
+                        mask = sc.nextLine();
+                        try {
+                            InputValidator.ConfirmValidMask(mask, alphabet);
+                            break;
+                        } catch (ValidationException e) {
+                            System.out.println("Exception: " + e.getMessage());
+                        }
+                    }
+                    break;
+                } else if (answer.equalsIgnoreCase("n")) {
+                    while (true) {
+                        System.out.println("Would you like to utilize the dictionary (y/n)");
+                        answer = sc.nextLine().trim();
+                        if (answer.equalsIgnoreCase("y")) {
+                            while (true) {
+                                System.out.println("Would you like to use the given dictionary (y/n)");
+                                answer = sc.nextLine().trim();
+                                if (answer.equalsIgnoreCase("y")) {
+                                    defaultDict = true;
+                                    break;
+                                } else if (answer.equalsIgnoreCase("n")) {
+                                    defaultDict = false;
+                                    while (true) {
+                                        System.out.println("Enter the custom path you would like to use: ");
+                                        try {
+                                            dictPath = InputValidator.ConfirmValidPath(sc.nextLine().trim());
+                                            break;
+                                        } catch (ValidationException e) {
+                                            System.out.println("Exception: " + e.getMessage());
+                                        }
+                                    }
+                                    break;
+                                } else {
+                                    System.out.println("Please enter y or n.");
+                                }
+                            }
+                            break;
+                        } else if (answer.equalsIgnoreCase("n")) {
+                            dictionaryUtilize = false;
+                            break;
+                        } else {
+                            System.out.println("Please enter y or n.");
+                        }
+                    }
+
+                    while (true) {
+                        System.out.println("Then please enter the max length of the alphabets scope:");
+                        try {
+                            maxLength = InputValidator.ConfirmValidMaxLength(sc.nextLine());
+                            InputValidator.ConfirmNoOverflow(maxLength, alphabet);
+                            break;
+                        } catch (ValidationException e) {
+                            System.out.println("Exception: " + e.getMessage());
+                        }
+                    }
+                    break;
+                } else {
+                    System.out.println("Please enter y or n.");
+                }
+            }
+
+
+            if (mode == EngineMode.PARALLEL) {
+                while (true) {
+                    System.out.println("How many cores would you like to utilize?");
+                    try {
+                        cores = InputValidator.ConfirmValidCores(sc.nextLine());
+                        break;
+                    } catch (ValidationException e) {
+                        System.out.println("Exception: " + e.getMessage());
+                    }
+                }
+            }
+
+            if (mask != null) {
+                engine = new Engine(mode, alphabet, algorithm, targetHash, cores, mask);
+            } else {
+                WordlistCandidateGenerator dict = new WordlistCandidateGenerator(false);
+                try {
+                    if (!dictionaryUtilize) {
+                        dict = new WordlistCandidateGenerator(false);
+                    } else if (defaultDict) {
+                        dict = new WordlistCandidateGenerator(true);
+                    } else {
+                        dict = new WordlistCandidateGenerator(dictPath);
+                    }
+                } catch (ValidationException e) {
+                    System.out.println("Error occurred while loading the dictionary, loading the engine without a dictionary. Error msg: " + e.getMessage());
+                }
+                engine = new Engine(mode, alphabet, algorithm, targetHash, cores, maxLength, dict);
+            }
         }
 
-        System.out.println("------------------------------------------");
-        System.out.println("If you would like to cancel please input 'c':");
 
-        Engine engine;
-        if (mask != null) {
-            engine = new Engine(mode, alphabet, algorithm, targetHash, cores, mask);
-        } else {
-            WordlistCandidateGenerator dict = new WordlistCandidateGenerator(false);
-            try {
-                if (!dictionaryUtilize) {
-                    dict = new WordlistCandidateGenerator(false);
-                } else if (defaultDict) {
-                    dict = new WordlistCandidateGenerator(true);
-                } else {
-                    dict = new WordlistCandidateGenerator(dictPath);
-                }
-            } catch (ValidationException e) {
-                System.out.println("Error occurred while loading the dictionary, loading the engine without a dictionary. Error msg: " + e.getMessage());
-            }
-            engine = new Engine(mode, alphabet, algorithm, targetHash, cores, maxLength, dict);
+
+        System.out.println("------------------------------------------");
+        if(mode != EngineMode.CUDA) {
+            System.out.println("If you would like to cancel please input 'c':");
         }
 
         Engine finalEngine = engine;
